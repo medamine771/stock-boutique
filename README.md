@@ -1,0 +1,64 @@
+# Stock boutique
+
+Application web Spring Boot pour gérer le stock d’une petite boutique. Créez des produits, renseignez leur référence et le seuil d’alerte, puis enregistrez les livraisons et les ventes comme entrées et sorties. Le catalogue possède une recherche et des filtres. L’historique global ou par produit indique la quantité restante après chaque mouvement.
+
+## Démarrage sur votre ordinateur
+
+Java 17 ou supérieur est requis. Si vous avez téléchargé le JAR, ouvrez un terminal dans son dossier.
+
+```powershell
+java -jar stock-boutique-1.0.0.jar --app.demo=true
+```
+
+Ouvrez [http://127.0.0.1:8080](http://127.0.0.1:8080). Le mode démo ajoute six produits si le catalogue est vide. Pour commencer avec un catalogue vide, lancez le JAR sans l’option `--app.demo=true` depuis un dossier sans données existantes. H2 enregistre la base dans le sous-dossier `data` du dossier de lancement. Réutilisez le même dossier pour retrouver vos données.
+
+1. Cliquez sur **Nouveau produit** et renseignez le nom, la référence, la catégorie et le seuil.
+2. Cliquez sur **Mouvement**, puis sélectionnez **Entrée** pour enregistrer les unités reçues.
+3. Enregistrez une **Sortie** pour une vente. Une quantité supérieure au stock disponible est refusée.
+4. Ouvrez **Historique** sur une ligne pour consulter les mouvements de ce produit.
+
+Le serveur écoute uniquement sur l’adresse locale. L’application est conçue pour une utilisation sur un poste et ne nécessite pas de compte.
+
+## Compiler et tester les sources
+
+Depuis le dossier contenant `pom.xml`, avec Maven 3.6.3 ou supérieur.
+
+```powershell
+mvn clean verify
+java -jar target/stock-boutique-1.0.0.jar
+```
+
+## Démarrer avec PostgreSQL
+
+Démarrez le service Docker et lancez l’application avec le profil PostgreSQL.
+
+```powershell
+docker compose up -d --wait
+java -jar target/stock-boutique-1.0.0.jar --spring.profiles.active=postgres
+```
+
+Le profil accepte `STOCK_DB_URL`, `STOCK_DB_USER` et `STOCK_DB_PASSWORD`. Si vous changez le mot de passe, fournissez la même valeur à Docker Compose et à l’application lors de l’initialisation de la base. Le volume Docker conserve les données PostgreSQL.
+
+Les tests utilisent une base H2 en mémoire par défaut. Pour les exécuter sur PostgreSQL, créez d’abord une base dédiée aux tests, puis définissez `STOCK_TEST_DB_URL`, `STOCK_TEST_DB_USER` et `STOCK_TEST_DB_PASSWORD` avant `mvn test`. Les tests ajoutent des données à cette base.
+
+## API JSON
+
+| Méthode | Route | Usage |
+|---|---|---|
+| GET | `/api/summary` | Totaux et alertes |
+| GET | `/api/products?q=kraft&status=LOW&page=0&size=12` | Recherche et pagination. Les états sont `ALL`, `LOW` et `OUT`. |
+| GET | `/api/products/{id}` | Fiche produit |
+| POST | `/api/products` | Création avec `sku`, `name`, `category`, `alertThreshold` |
+| PUT | `/api/products/{id}` | Modification des mêmes champs |
+| POST | `/api/products/{id}/movements` | Mouvement avec `direction` (`IN` ou `OUT`), `quantity` et `note` facultative |
+| GET | `/api/movements?productId=1&page=0&size=12` | Historique. Omettez `productId` pour voir tous les mouvements. |
+
+Une sortie renvoie `409 Conflict` si les unités disponibles ne suffisent pas. Une référence déjà utilisée renvoie également `409 Conflict`.
+
+## Concurrence et performances
+
+Une sortie utilise une seule mise à jour SQL conditionnelle. La base déduit la quantité uniquement si le produit dispose encore du stock nécessaire au moment de la mise à jour. Une contrainte SQL interdit les valeurs négatives. Le mouvement et la mise à jour du produit sont validés ensemble. Si l’enregistrement du mouvement échoue, le stock retrouve sa valeur précédente.
+
+Le test de concurrence envoie 30 ventes HTTP pour un produit qui dispose de 10 unités. Il exige 10 réponses `201`, 20 réponses `409`, un stock final de zéro et exactement 10 sorties dans l’historique. Un autre test confirme que la mise à jour du stock est annulée en cas d’erreur lors de l’écriture de l’historique.
+
+L’API limite les pages à 100 lignes et utilise un index pour l’historique par produit. Le test de concurrence vérifie la cohérence des données. Il ne mesure pas la capacité maximale du serveur.

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#162e2e">
+    <title>Stock boutique</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">▦</span> <div>Stock boutique<small>Gestion d’inventaire</small></div></div>
+        <nav aria-label="Navigation principale">
+            <button class="nav-item" id="nav-products" aria-current="page"><span aria-hidden="true">▤</span> Inventaire</button>
+            <button class="nav-item" id="nav-movements"><span aria-hidden="true">⇄</span> Mouvements</button>
+        </nav>
+    </aside>
+    <main>
+        <header class="top">
+            <div>
+                <h1 id="page-title">Inventaire</h1>
+                <p id="page-description">Consultez les quantités et repérez les produits à réapprovisionner.</p>
+            </div>
+            <button type="button" class="primary" id="new-product"><span aria-hidden="true">+</span> Nouveau produit</button>
+        </header>
+        <section class="metrics" aria-label="Résumé du stock">
+            <div class="metric"><span class="metric-icon mint" aria-hidden="true">▤</span><span>Références</span><strong id="metric-products">—</strong></div>
+            <div class="metric"><span class="metric-icon blue" aria-hidden="true">▦</span><span>Unités en stock</span><strong id="metric-units">—</strong></div>
+            <div class="metric"><span class="metric-icon amber" aria-hidden="true">↓</span><span>Stock faible</span><strong id="metric-low">—</strong></div>
+            <div class="metric"><span class="metric-icon rose" aria-hidden="true">○</span><span>En rupture</span><strong id="metric-out">—</strong></div>
+        </section>
+        <p class="notice" id="notice" role="status" hidden></p>
+        <section class="panel" aria-labelledby="list-title">
+            <div class="panel-header">
+                <div><h2 id="list-title">Catalogue produits</h2><p id="history-filter" hidden></p></div>
+                <div class="filters" id="product-filters">
+                    <input type="search" id="search" maxlength="100" aria-label="Rechercher un produit" placeholder="Nom, référence, catégorie">
+                    <select id="stock-filter" aria-label="Filtrer par état du stock">
+                        <option value="ALL">Tous les états</option>
+                        <option value="LOW">Stock faible</option>
+                        <option value="OUT">En rupture</option>
+                    </select>
+                </div>
+                <button type="button" class="secondary" id="clear-history" hidden>Tout l’historique</button>
+            </div>
+            <div class="table-scroll" tabindex="0" role="region" aria-labelledby="list-title">
+                <table>
+                    <thead id="table-heading"></thead>
+                    <tbody id="table-content"></tbody>
+                </table>
+            </div>
+            <div class="pagination">
+                <span id="page-number"></span>
+                <div>
+                    <button type="button" class="secondary" id="previous">Précédent</button>
+                    <button type="button" class="secondary" id="next">Suivant</button>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+        <h2 id="editor-title"></h2>
+        <p id="editor-context" hidden></p>
+        <div id="product-fields" class="form-fields">
+            <label>Nom du produit<input name="name" maxlength="100" required></label>
+            <label>Référence (SKU)<input name="sku" maxlength="32" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,31}" required></label>
+            <label>Catégorie<input name="category" maxlength="60" required></label>
+            <label>Seuil d’alerte<input name="alertThreshold" type="number" min="0" max="1000000" required></label>
+        </div>
+        <div id="movement-fields" class="form-fields" hidden>
+            <label>Type de mouvement<select name="direction" required><option value="IN">Entrée</option><option value="OUT">Sortie</option></select></label>
+            <label>Quantité<input name="quantity" type="number" min="1" max="1000000" required></label>
+            <label class="full">Note (facultatif)<input name="note" maxlength="180" placeholder="Ex. livraison ou vente"></label>
+        </div>
+        <p class="form-error" id="editor-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" class="secondary" id="cancel-editor">Annuler</button>
+            <button type="submit" class="primary" id="save-editor">Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+</body>
+</html>
