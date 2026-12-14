@@ -3,19 +3,26 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#162e2e">
-    <title>Stock boutique</title>
+    <meta name="theme-color" content="#182735">
+    <title>Inventaire · Stock Boutique</title>
     <link rel="stylesheet" href="/styles.css">
     <script src="/app.js" defer></script>
 </head>
 <body>
 <div class="layout">
     <aside class="sidebar">
-        <div class="brand"><span class="brand-mark" aria-hidden="true">▦</span> <div>Stock boutique<small>Gestion d’inventaire</small></div></div>
+        <div class="brand"><span class="brand-mark" aria-hidden="true">◇</span> Stock Boutique</div>
         <nav aria-label="Navigation principale">
             <button class="nav-item" id="nav-products" aria-current="page"><span aria-hidden="true">▤</span> Inventaire</button>
             <button class="nav-item" id="nav-movements"><span aria-hidden="true">⇄</span> Mouvements</button>
         </nav>
+        <form class="account" method="post" action="/logout" id="logout" hidden>
+            <span class="avatar" id="account-initial" aria-hidden="true"></span>
+            <div class="account-details">
+                <strong id="account-name"></strong>
+                <button type="submit">Se déconnecter</button>
+            </div>
+        </form>
     </aside>
     <main>
         <header class="top">

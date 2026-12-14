@@ -7,6 +7,7 @@ const form = byId("editor-form");
 const fields = form.elements;
 let editing;
 let searchTimer;
+let sessionRequest;
 
 function element(tag, content, className) {
     const node = document.createElement(tag);
@@ -16,11 +17,23 @@ function element(tag, content, className) {
 }
 
 async function api(url, options = {}) {
+    if (options.method) {
+        const session = await sessionRequest;
+        options.headers = { ...options.headers, [session.headerName]: session.token };
+    }
     let response;
     try {
         response = await fetch(url, options);
     } catch {
         throw new Error("Impossible de joindre l’application. Vérifiez que le serveur est démarré.");
+    }
+    if (response.status === 401) {
+        window.location.replace("/login");
+        throw new Error("Votre session a expiré.");
+    }
+    if (response.status === 403 && options.method) {
+        await api("/api/session");
+        throw new Error("La session a changé. Rechargez la page avant de réessayer.");
     }
     if (!response.ok) {
         const problem = await response.json().catch(() => ({}));
@@ -143,6 +156,7 @@ function openView(view, product = null) {
     Object.assign(state, { view, history: product, page: 0 });
     const products = view === "products";
     byId("page-title").textContent = products ? "Inventaire" : "Mouvements";
+    document.title = byId("page-title").textContent + " · Stock Boutique";
     byId("page-description").textContent = products
         ? "Consultez les quantités et repérez les produits à réapprovisionner."
         : "Consultez les entrées et les sorties de stock.";
@@ -262,4 +276,20 @@ byId("next").addEventListener("click", () => {
     state.page++;
     refresh();
 });
-openView("products");
+sessionRequest = api("/api/session");
+sessionRequest.then((session) => {
+    byId("account-name").textContent = session.username;
+    byId("account-initial").textContent = session.username[0].toUpperCase();
+    const token = element("input");
+    token.type = "hidden";
+    token.name = session.parameterName;
+    token.value = session.token;
+    byId("logout").append(token);
+    byId("logout").hidden = false;
+    openView("products");
+}).catch((error) => {
+    notice(error.message, true);
+    byId("new-product").disabled = true;
+    byId("previous").disabled = true;
+    byId("next").disabled = true;
+});
