@@ -7,18 +7,18 @@ Application web Spring Boot pour gérer le stock d’une petite boutique. Chaque
 Java 17 ou supérieur est requis. Si vous avez téléchargé le JAR, ouvrez un terminal dans son dossier.
 
 ```powershell
-java -jar stock-boutique-1.2.0.jar
+java -jar stock-boutique-1.2.1.jar
 ```
 
-Ouvrez [http://127.0.0.1:8080](http://127.0.0.1:8080), cliquez sur **Créer un compte** et choisissez un identifiant et un mot de passe. L’inventaire commence vide et le compte est conservé en base après redémarrage.
+Ouvrez [http://127.0.0.1:8080](http://127.0.0.1:8080), cliquez sur **Créer un compte** et choisissez un identifiant et un mot de passe d’au moins 8 caractères. L’inventaire commence vide et le compte est conservé en base après redémarrage.
 
 Le compte `admin` donne accès au stock précédemment créé avec les versions 1.0 et 1.1, ainsi qu’aux produits chargés par l’option `--app.demo=true`. Par défaut, un mot de passe temporaire pour ce compte s’affiche dans le terminal.
 
-Pour conserver le même mot de passe entre deux démarrages, définissez `STOCK_ADMIN_PASSWORD` avant de lancer l’application. Il faut au moins 12 caractères et au plus 72 octets UTF-8. L’identifiant peut aussi être personnalisé avec `STOCK_ADMIN_USERNAME`.
+Pour conserver le même mot de passe entre deux démarrages, définissez `STOCK_ADMIN_PASSWORD` avant de lancer l’application. Il faut au moins 8 caractères et au plus 72 octets UTF-8. L’identifiant peut aussi être personnalisé avec `STOCK_ADMIN_USERNAME`.
 
 ```powershell
 $env:STOCK_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Mot de passe administrateur' -AsSecureString)).Password
-java -jar stock-boutique-1.2.0.jar
+java -jar stock-boutique-1.2.1.jar
 ```
 
 Arrêtez l’ancienne application avant de lancer la version 1.2. Faites une copie du dossier `data` pour H2 ou une sauvegarde PostgreSQL avant la première migration. Relancez le nouveau JAR depuis le même dossier pour réutiliser la base H2. Flyway rattache le stock historique au compte administrateur.
@@ -37,7 +37,7 @@ Depuis le dossier contenant `pom.xml`, avec Maven 3.6.3 ou supérieur.
 
 ```powershell
 mvn clean verify
-java -jar target/stock-boutique-1.2.0.jar
+java -jar target/stock-boutique-1.2.1.jar
 ```
 
 ## Démarrer avec PostgreSQL
@@ -46,7 +46,7 @@ Démarrez le service Docker et lancez l’application avec le profil PostgreSQL.
 
 ```powershell
 docker compose up -d --wait
-java -jar target/stock-boutique-1.2.0.jar --spring.profiles.active=postgres
+java -jar target/stock-boutique-1.2.1.jar --spring.profiles.active=postgres
 ```
 
 Le profil accepte `STOCK_DB_URL`, `STOCK_DB_USER` et `STOCK_DB_PASSWORD`. Si vous changez le mot de passe, fournissez la même valeur à Docker Compose et à l’application lors de l’initialisation de la base. Le volume Docker conserve les données PostgreSQL.

@@ -139,12 +139,18 @@ class InventoryIntegrationTest {
     @Test
     void registrationCreatesAnIsolatedInventory() throws Exception {
         String account = "shop-" + sku();
-        String password = "Private-shop-password";
+        String password = "Shop8pwd";
         Product original = inventory.create(LEGACY_OWNER, new ProductInput(sku(), "Produit administrateur", "Maison", 3));
         inventory.move(LEGACY_OWNER, original.id(), new MovementInput(Direction.IN, 2, "Arrivage"));
 
+        mvc.perform(get("/register")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("minlength=\"8\"")))
+                .andExpect(content().string(containsString("8 caractères minimum.")));
         mvc.perform(post("/register").param("username", account).param("password", password)
                 .param("confirmation", password)).andExpect(status().isForbidden());
+        mvc.perform(post("/register").with(csrf()).param("username", account).param("password", "Shop7pw")
+                .param("confirmation", "Shop7pw")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("au moins 8 caractères")));
         mvc.perform(post("/register").with(csrf()).param("username", account).param("password", password)
                 .param("confirmation", "different")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Les deux mots de passe doivent être identiques")));

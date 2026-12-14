@@ -44,7 +44,7 @@ class StockAccounts implements UserDetailsService {
             LoggerFactory.getLogger(StockAccounts.class)
                     .warn("Mot de passe local temporaire pour {} : {}", adminName, password);
         } else if (!validPassword(password)) {
-            throw new IllegalArgumentException("STOCK_ADMIN_PASSWORD doit contenir au moins 12 caractères et au plus 72 octets UTF-8.");
+            throw new IllegalArgumentException("STOCK_ADMIN_PASSWORD doit contenir au moins 8 caractères et au plus 72 octets UTF-8.");
         }
         adminPasswordHash = encoder.encode(password);
     }
@@ -72,7 +72,7 @@ class StockAccounts implements UserDetailsService {
     }
 
     static boolean validPassword(String password) {
-        return password != null && !password.isBlank() && password.length() >= 12
+        return password != null && !password.isBlank() && password.length() >= 8
                 && password.getBytes(StandardCharsets.UTF_8).length <= 72;
     }
 

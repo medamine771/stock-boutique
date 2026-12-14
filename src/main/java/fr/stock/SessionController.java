@@ -47,7 +47,7 @@ class SessionController {
             return "register";
         }
         if (!StockAccounts.validPassword(password) || !password.equals(confirmation)) {
-            model.addAttribute("error", "Les deux mots de passe doivent être identiques et contenir au moins 12 caractères, dans la limite de 72 octets UTF-8.");
+            model.addAttribute("error", "Les deux mots de passe doivent être identiques et contenir au moins 8 caractères, dans la limite de 72 octets UTF-8.");
             return "register";
         }
         try {
