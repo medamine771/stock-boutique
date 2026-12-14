@@ -20,11 +20,14 @@
                 <h1 id="login-title">Connexion</h1>
                 <p>Identifiez-vous pour accéder à l’inventaire de votre boutique.</p>
             </div>
-            <p th:if="${param.error}" class="notice error" role="alert">Identifiant ou mot de passe incorrect.</p>
+            <p th:if="${param.error}" class="notice error" role="alert">Adresse e-mail, identifiant ou mot de passe incorrect.</p>
             <p th:if="${param.logout}" class="notice" role="status">Vous êtes déconnecté.</p>
             <p th:if="${registered}" class="notice" role="status">Votre compte est prêt. Vous pouvez vous connecter.</p>
-            <label for="username">Identifiant</label>
-            <input id="username" name="username" type="text" maxlength="64" autocomplete="username" required autofocus>
+            <label for="username">Adresse e-mail</label>
+            <input id="username" name="username" type="text" inputmode="email" maxlength="254" autocomplete="username"
+                   autocapitalize="none" spellcheck="false" aria-describedby="legacy-hint"
+                   th:value="${loginEmail}" required autofocus>
+            <p id="legacy-hint" class="auth-hint">Les anciens comptes peuvent utiliser leur identifiant habituel.</p>
             <label for="password">Mot de passe</label>
             <input id="password" name="password" type="password" autocomplete="current-password" required>
             <button type="submit" class="primary">Se connecter <span aria-hidden="true">→</span></button>

@@ -54,6 +54,8 @@ nav { display: grid; gap: 7px; margin-top: 40px; }
     display: flex;
     align-items: center;
     gap: 10px;
+    min-width: 0;
+    max-width: 100%;
     margin-top: auto;
     padding: 15px 0 0;
     border-top: 1px solid #42505b;
@@ -61,8 +63,16 @@ nav { display: grid; gap: 7px; margin-top: 40px; }
 .avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #354a56; color: #f5faf6; font-weight: 750; }
 .account-details { min-width: 0; }
 .account-details strong { display: block; overflow: hidden; font-size: .86rem; text-overflow: ellipsis; white-space: nowrap; }
-.account-details button { padding: 3px 0; border: 0; color: #cbd7dd; background: transparent; font-size: .77rem; }
-.account-details button:hover { text-decoration: underline; }
+.account-details button, .account-details a {
+    display: block;
+    padding: 3px 0;
+    border: 0;
+    color: #cbd7dd;
+    background: transparent;
+    font-size: .77rem;
+    text-decoration: none;
+}
+.account-details button:hover, .account-details a:hover { text-decoration: underline; }
 
 .layout main { width: 100%; max-width: 1450px; margin: 0 auto; padding: 39px clamp(22px, 4.1vw, 60px); }
 .top, .panel-header, .pagination, .dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 15px; }

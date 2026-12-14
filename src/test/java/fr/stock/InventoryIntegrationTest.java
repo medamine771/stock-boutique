@@ -35,8 +35,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.test.context.support.WithUserDetails;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -59,6 +61,12 @@ class InventoryIntegrationTest {
 
     @Autowired
     ObjectMapper json;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    PasswordEncoder encoder;
 
     @LocalServerPort
     int port;
@@ -138,7 +146,7 @@ class InventoryIntegrationTest {
 
     @Test
     void registrationCreatesAnIsolatedInventory() throws Exception {
-        String account = "shop-" + sku();
+        String account = "shop-" + sku() + "@example.com";
         String password = "Shop8pwd";
         Product original = inventory.create(LEGACY_OWNER, new ProductInput(sku(), "Produit administrateur", "Maison", 3));
         inventory.move(LEGACY_OWNER, original.id(), new MovementInput(Direction.IN, 2, "Arrivage"));
@@ -146,20 +154,23 @@ class InventoryIntegrationTest {
         mvc.perform(get("/register")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("minlength=\"8\"")))
                 .andExpect(content().string(containsString("8 caractères minimum.")));
-        mvc.perform(post("/register").param("username", account).param("password", password)
+        mvc.perform(post("/register").param("email", account).param("password", password)
                 .param("confirmation", password)).andExpect(status().isForbidden());
-        mvc.perform(post("/register").with(csrf()).param("username", account).param("password", "Shop7pw")
+        mvc.perform(post("/register").with(csrf()).param("email", "invalid-email").param("password", password)
+                .param("confirmation", password)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Saisissez une adresse e-mail valide.")));
+        mvc.perform(post("/register").with(csrf()).param("email", account).param("password", "Shop7pw")
                 .param("confirmation", "Shop7pw")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("au moins 8 caractères")));
-        mvc.perform(post("/register").with(csrf()).param("username", account).param("password", password)
+        mvc.perform(post("/register").with(csrf()).param("email", account).param("password", password)
                 .param("confirmation", "different")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Les deux mots de passe doivent être identiques")));
-        mvc.perform(post("/register").with(csrf()).param("username", account).param("password", password)
+        mvc.perform(post("/register").with(csrf()).param("email", account).param("password", password)
                 .param("confirmation", password)).andExpect(redirectedUrl("/login"));
-        mvc.perform(post("/register").with(csrf()).param("username", account.toUpperCase(java.util.Locale.ROOT))
+        mvc.perform(post("/register").with(csrf()).param("email", account.toUpperCase(java.util.Locale.ROOT))
                 .param("password", password).param("confirmation", password)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Cet identifiant est déjà utilisé.")));
-        var login = mvc.perform(formLogin().user(account).password(password))
+                .andExpect(content().string(containsString("Cette adresse e-mail est déjà utilisée.")));
+        var login = mvc.perform(formLogin().user(account.toUpperCase(java.util.Locale.ROOT)).password(password))
                 .andExpect(authenticated().withUsername(account)).andReturn();
         var session = (MockHttpSession) login.getRequest().getSession(false);
 
@@ -179,6 +190,34 @@ class InventoryIntegrationTest {
                 .andExpect(content().string(containsString("'=Autre boutique")))
                 .andExpect(content().string(not(containsString("Produit administrateur"))));
         assertThat(inventory.product(LEGACY_OWNER, original.id()).stock()).isEqualTo(2);
+    }
+
+    @Test
+    void linksEmailToExistingAccountWithoutMovingItsInventory() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String legacyName = "legacy-" + sku();
+        String email = legacyName + "@example.com";
+        String password = "Previous-password";
+        jdbc.sql("INSERT INTO stock_account (id, username, password_hash) VALUES (:id, :name, :hash)")
+                .param("id", owner).param("name", legacyName).param("hash", encoder.encode(password)).update();
+        Product product = inventory.create(owner, new ProductInput(sku(), "Produit historique", "Maison", 3));
+        var login = mvc.perform(formLogin().user(legacyName).password(password))
+                .andExpect(authenticated().withUsername(legacyName)).andReturn();
+        var session = (MockHttpSession) login.getRequest().getSession(false);
+        mvc.perform(post("/account/email").session(session).with(csrf()).param("email", email)
+                .param("password", "wrong-password")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Mot de passe incorrect.")));
+        mvc.perform(post("/account/email").session(session).with(csrf()).param("email", email)
+                .param("password", password)).andExpect(redirectedUrl("/"));
+        mvc.perform(get("/api/session").session(session)).andExpect(jsonPath("$.username").value(email))
+                .andExpect(jsonPath("$.hasEmail").value(true));
+
+        mvc.perform(formLogin().user(legacyName).password(password)).andExpect(unauthenticated());
+        var secondLogin = mvc.perform(formLogin().user(email).password(password))
+                .andExpect(authenticated().withUsername(email)).andReturn();
+        var emailSession = (MockHttpSession) secondLogin.getRequest().getSession(false);
+        mvc.perform(get("/api/products/" + product.id()).session(emailSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Produit historique"));
     }
 
     @Test

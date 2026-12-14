@@ -3,6 +3,7 @@ package fr.stock;
 import java.security.Principal;
 
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -31,19 +32,19 @@ class SessionController {
     }
 
     @PostMapping("/register")
-    String register(Principal principal, @RequestParam(defaultValue = "") String username,
+    String register(Principal principal, @RequestParam(defaultValue = "") String email,
                     @RequestParam(defaultValue = "") String password,
                     @RequestParam(defaultValue = "") String confirmation,
                     RedirectAttributes redirect, Model model) {
         if (principal != null) {
             return "redirect:/";
         }
-        String name = username.strip();
-        if (name.length() <= 64) {
-            model.addAttribute("username", name);
+        String address = email.strip();
+        if (address.length() <= 254) {
+            model.addAttribute("email", address);
         }
-        if (!name.matches(StockAccounts.USERNAME_PATTERN)) {
-            model.addAttribute("error", "Utilisez un identifiant de 1 à 64 lettres, chiffres, points, tirets ou underscores. Commencez par une lettre ou un chiffre.");
+        if (!accounts.validEmail(address)) {
+            model.addAttribute("error", "Saisissez une adresse e-mail valide.");
             return "register";
         }
         if (!StockAccounts.validPassword(password) || !password.equals(confirmation)) {
@@ -51,20 +52,56 @@ class SessionController {
             return "register";
         }
         try {
-            accounts.register(name, password);
+            accounts.register(address, password);
         } catch (DuplicateKeyException exception) {
-            model.addAttribute("error", "Cet identifiant est déjà utilisé.");
+            model.addAttribute("error", "Cette adresse e-mail est déjà utilisée.");
             return "register";
         }
         redirect.addFlashAttribute("registered", true);
+        redirect.addFlashAttribute("loginEmail", address);
         return "redirect:/login";
+    }
+
+    @GetMapping("/account/email")
+    String accountEmail(@AuthenticationPrincipal StockUser user) {
+        return accounts.email(user.ownerId()).isPresent() ? "redirect:/" : "account-email";
+    }
+
+    @PostMapping("/account/email")
+    String accountEmail(@AuthenticationPrincipal StockUser user, @RequestParam(defaultValue = "") String email,
+                        @RequestParam(defaultValue = "") String password, Model model) {
+        if (accounts.email(user.ownerId()).isPresent()) {
+            return "redirect:/";
+        }
+
+        String address = email.strip();
+        if (address.length() <= 254) {
+            model.addAttribute("email", address);
+        }
+        if (!accounts.validEmail(address)) {
+            model.addAttribute("error", "Saisissez une adresse e-mail valide.");
+            return "account-email";
+        }
+        if (!accounts.matchesPassword(user.ownerId(), password)) {
+            model.addAttribute("error", "Mot de passe incorrect.");
+            return "account-email";
+        }
+        try {
+            accounts.addEmail(user.ownerId(), address);
+        } catch (DuplicateKeyException exception) {
+            model.addAttribute("error", "Cette adresse e-mail est déjà utilisée.");
+            return "account-email";
+        }
+        return "redirect:/";
     }
 
     @GetMapping("/api/session")
     @ResponseBody
-    SessionDetails session(Principal principal, CsrfToken csrf) {
-        return new SessionDetails(principal.getName(), csrf.getHeaderName(), csrf.getParameterName(), csrf.getToken());
+    SessionDetails session(@AuthenticationPrincipal StockUser user, CsrfToken csrf) {
+        var email = accounts.email(user.ownerId());
+        return new SessionDetails(email.orElse(user.getUsername()), email.isPresent(),
+                csrf.getHeaderName(), csrf.getParameterName(), csrf.getToken());
     }
 
-    record SessionDetails(String username, String headerName, String parameterName, String token) {}
+    record SessionDetails(String username, boolean hasEmail, String headerName, String parameterName, String token) {}
 }
