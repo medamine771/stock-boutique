@@ -1,6 +1,7 @@
 package fr.stock;
 
 import static fr.stock.StockModels.*;
+import static fr.stock.StockUser.LEGACY_OWNER;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -20,7 +21,7 @@ class DemoData implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments arguments) {
-        if (inventory.summary().products() > 0) {
+        if (inventory.summary(LEGACY_OWNER).products() > 0) {
             return;
         }
 
@@ -33,9 +34,9 @@ class DemoData implements ApplicationRunner {
     }
 
     private void add(String sku, String name, String category, int threshold, int quantity) {
-        Product product = inventory.create(new ProductInput(sku, name, category, threshold));
+        Product product = inventory.create(LEGACY_OWNER, new ProductInput(sku, name, category, threshold));
         if (quantity > 0) {
-            inventory.move(product.id(), new MovementInput(Direction.IN, quantity, "Stock de démonstration"));
+            inventory.move(LEGACY_OWNER, product.id(), new MovementInput(Direction.IN, quantity, "Stock de démonstration"));
         }
     }
 }

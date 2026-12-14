@@ -22,11 +22,13 @@
             </div>
             <p th:if="${param.error}" class="notice error" role="alert">Identifiant ou mot de passe incorrect.</p>
             <p th:if="${param.logout}" class="notice" role="status">Vous êtes déconnecté.</p>
+            <p th:if="${registered}" class="notice" role="status">Votre compte est prêt. Vous pouvez vous connecter.</p>
             <label for="username">Identifiant</label>
             <input id="username" name="username" type="text" maxlength="64" autocomplete="username" required autofocus>
             <label for="password">Mot de passe</label>
             <input id="password" name="password" type="password" autocomplete="current-password" required>
             <button type="submit" class="primary">Se connecter <span aria-hidden="true">→</span></button>
+            <p class="auth-switch">Première visite ? <a href="/register">Créer un compte</a></p>
         </form>
     </section>
 </main>

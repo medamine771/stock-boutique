@@ -1,32 +1,35 @@
 # Stock boutique
 
-Application web Spring Boot pour gérer le stock d’une petite boutique. Créez des produits, renseignez leur référence et le seuil d’alerte, puis enregistrez les livraisons et les ventes comme entrées et sorties. Le catalogue possède une recherche et des filtres. L’historique global ou par produit indique la quantité restante après chaque mouvement.
+Application web Spring Boot pour gérer le stock d’une petite boutique. Chaque compte possède son propre catalogue, ses alertes et son historique. Ajoutez des produits, réglez leur seuil d’alerte, puis enregistrez vos entrées et sorties. La recherche, les filtres et l’export CSV sont disponibles depuis l’inventaire.
 
 ## Démarrage sur votre ordinateur
 
 Java 17 ou supérieur est requis. Si vous avez téléchargé le JAR, ouvrez un terminal dans son dossier.
 
 ```powershell
-java -jar stock-boutique-1.1.0.jar --app.demo=true
+java -jar stock-boutique-1.2.0.jar
 ```
 
-Ouvrez [http://127.0.0.1:8080](http://127.0.0.1:8080) et connectez-vous avec l’identifiant `admin`. Par défaut, le terminal affiche un mot de passe temporaire qui change à chaque démarrage.
+Ouvrez [http://127.0.0.1:8080](http://127.0.0.1:8080), cliquez sur **Créer un compte** et choisissez un identifiant et un mot de passe. L’inventaire commence vide et le compte est conservé en base après redémarrage.
+
+Le compte `admin` donne accès au stock précédemment créé avec les versions 1.0 et 1.1, ainsi qu’aux produits chargés par l’option `--app.demo=true`. Par défaut, un mot de passe temporaire pour ce compte s’affiche dans le terminal.
 
 Pour conserver le même mot de passe entre deux démarrages, définissez `STOCK_ADMIN_PASSWORD` avant de lancer l’application. Il faut au moins 12 caractères et au plus 72 octets UTF-8. L’identifiant peut aussi être personnalisé avec `STOCK_ADMIN_USERNAME`.
 
 ```powershell
 $env:STOCK_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Mot de passe administrateur' -AsSecureString)).Password
-java -jar stock-boutique-1.1.0.jar
+java -jar stock-boutique-1.2.0.jar
 ```
 
-Le mode démo ajoute six produits si le catalogue est vide. Pour commencer avec un catalogue vide, lancez le JAR sans l’option `--app.demo=true` depuis un dossier sans données existantes. H2 enregistre la base dans le sous-dossier `data` du dossier de lancement. Réutilisez le même dossier pour retrouver vos données.
+Arrêtez l’ancienne application avant de lancer la version 1.2. Faites une copie du dossier `data` pour H2 ou une sauvegarde PostgreSQL avant la première migration. Relancez le nouveau JAR depuis le même dossier pour réutiliser la base H2. Flyway rattache le stock historique au compte administrateur.
 
 1. Cliquez sur **Nouveau produit** et renseignez le nom, la référence, la catégorie et le seuil.
 2. Cliquez sur **Mouvement**, puis sélectionnez **Entrée** pour enregistrer les unités reçues.
 3. Enregistrez une **Sortie** pour une vente. Une quantité supérieure au stock disponible est refusée.
 4. Ouvrez **Historique** sur une ligne pour consulter les mouvements de ce produit.
+5. Cliquez sur **Exporter le CSV** pour télécharger le catalogue du compte connecté.
 
-Le serveur écoute uniquement sur l’adresse locale. L’application utilise un seul compte administrateur et ferme les sessions après 30 minutes d’inactivité.
+Le serveur écoute uniquement sur l’adresse locale et ferme les sessions après 30 minutes d’inactivité. Deux comptes peuvent réutiliser la même référence produit dans leurs inventaires respectifs.
 
 ## Compiler et tester les sources
 
@@ -34,7 +37,7 @@ Depuis le dossier contenant `pom.xml`, avec Maven 3.6.3 ou supérieur.
 
 ```powershell
 mvn clean verify
-java -jar target/stock-boutique-1.1.0.jar
+java -jar target/stock-boutique-1.2.0.jar
 ```
 
 ## Démarrer avec PostgreSQL
@@ -43,7 +46,7 @@ Démarrez le service Docker et lancez l’application avec le profil PostgreSQL.
 
 ```powershell
 docker compose up -d --wait
-java -jar target/stock-boutique-1.1.0.jar --spring.profiles.active=postgres
+java -jar target/stock-boutique-1.2.0.jar --spring.profiles.active=postgres
 ```
 
 Le profil accepte `STOCK_DB_URL`, `STOCK_DB_USER` et `STOCK_DB_PASSWORD`. Si vous changez le mot de passe, fournissez la même valeur à Docker Compose et à l’application lors de l’initialisation de la base. Le volume Docker conserve les données PostgreSQL.
@@ -59,6 +62,7 @@ L’API utilise la même session que l’interface. Un appel sans session reçoi
 | GET | `/api/summary` | Totaux et alertes |
 | GET | `/api/products?q=kraft&status=LOW&page=0&size=12` | Recherche et pagination. Les états sont `ALL`, `LOW` et `OUT`. |
 | GET | `/api/products/{id}` | Fiche produit |
+| GET | `/api/products/export` | Téléchargement CSV du catalogue du compte connecté |
 | POST | `/api/products` | Création avec `sku`, `name`, `category`, `alertThreshold` |
 | PUT | `/api/products/{id}` | Modification des mêmes champs |
 | POST | `/api/products/{id}/movements` | Mouvement avec `direction` (`IN` ou `OUT`), `quantity` et `note` facultative |

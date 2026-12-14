@@ -1,9 +1,11 @@
 package fr.stock;
 
 import static fr.stock.StockModels.*;
+import static fr.stock.StockUser.LEGACY_OWNER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -34,7 +36,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -64,7 +66,7 @@ class InventoryIntegrationTest {
     @Test
     void simultaneousSalesCannotOversell() throws Exception {
         var product = createProduct();
-        inventory.move(product.id(), new MovementInput(Direction.IN, 10, ""));
+        inventory.move(LEGACY_OWNER, product.id(), new MovementInput(Direction.IN, 10, ""));
         URI base = URI.create("http://127.0.0.1:" + port);
         var client = HttpClient.newBuilder().cookieHandler(new CookieManager())
                 .connectTimeout(Duration.ofSeconds(5)).build();
@@ -98,8 +100,8 @@ class InventoryIntegrationTest {
         assertThat(statuses).containsOnly(201, 409);
         assertThat(statuses.stream().filter(status -> status == 201)).hasSize(10);
         assertThat(statuses.stream().filter(status -> status == 409)).hasSize(20);
-        assertThat(inventory.product(product.id()).stock()).isZero();
-        var movements = inventory.movements(product.id(), 0, 30).items();
+        assertThat(inventory.product(LEGACY_OWNER, product.id()).stock()).isZero();
+        var movements = inventory.movements(LEGACY_OWNER, product.id(), 0, 30).items();
         assertThat(movements.stream().filter(item -> item.direction() == Direction.OUT)
                 .map(Movement::resultingStock)).containsExactly(0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
         assertThat(movements).hasSize(11);
@@ -108,10 +110,10 @@ class InventoryIntegrationTest {
     @Test
     void stockChangeRollsBackWhenHistoryCannotBeStored() {
         var product = createProduct();
-        assertThatThrownBy(() -> inventory.move(product.id(), new MovementInput(Direction.IN, 4, "x".repeat(181))))
+        assertThatThrownBy(() -> inventory.move(LEGACY_OWNER, product.id(), new MovementInput(Direction.IN, 4, "x".repeat(181))))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThat(inventory.product(product.id()).stock()).isZero();
-        assertThat(inventory.movements(product.id(), 0, 12).items()).isEmpty();
+        assertThat(inventory.product(LEGACY_OWNER, product.id()).stock()).isZero();
+        assertThat(inventory.movements(LEGACY_OWNER, product.id(), 0, 12).items()).isEmpty();
     }
 
     @Test
@@ -135,7 +137,46 @@ class InventoryIntegrationTest {
     }
 
     @Test
-    @WithMockUser
+    void registrationCreatesAnIsolatedInventory() throws Exception {
+        String account = "shop-" + sku();
+        String password = "Private-shop-password";
+        Product original = inventory.create(LEGACY_OWNER, new ProductInput(sku(), "Produit administrateur", "Maison", 3));
+        inventory.move(LEGACY_OWNER, original.id(), new MovementInput(Direction.IN, 2, "Arrivage"));
+
+        mvc.perform(post("/register").param("username", account).param("password", password)
+                .param("confirmation", password)).andExpect(status().isForbidden());
+        mvc.perform(post("/register").with(csrf()).param("username", account).param("password", password)
+                .param("confirmation", "different")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Les deux mots de passe doivent être identiques")));
+        mvc.perform(post("/register").with(csrf()).param("username", account).param("password", password)
+                .param("confirmation", password)).andExpect(redirectedUrl("/login"));
+        mvc.perform(post("/register").with(csrf()).param("username", account.toUpperCase(java.util.Locale.ROOT))
+                .param("password", password).param("confirmation", password)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Cet identifiant est déjà utilisé.")));
+        var login = mvc.perform(formLogin().user(account).password(password))
+                .andExpect(authenticated().withUsername(account)).andReturn();
+        var session = (MockHttpSession) login.getRequest().getSession(false);
+
+        mvc.perform(get("/api/summary").session(session)).andExpect(jsonPath("$.products").value(0));
+        mvc.perform(get("/api/products/" + original.id()).session(session)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/movements").session(session).param("productId", Long.toString(original.id())))
+                .andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(post("/api/products/" + original.id() + "/movements").session(session).with(csrf())
+                .contentType(APPLICATION_JSON).content("{\"direction\":\"OUT\",\"quantity\":1}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/products/" + original.id()).session(session).with(csrf())
+                .contentType(APPLICATION_JSON).content(productJson(original.sku(), "Intrus")))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/products").session(session).with(csrf()).contentType(APPLICATION_JSON)
+                .content(productJson(original.sku(), "=Autre boutique"))).andExpect(status().isCreated());
+        mvc.perform(get("/api/products/export").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("'=Autre boutique")))
+                .andExpect(content().string(not(containsString("Produit administrateur"))));
+        assertThat(inventory.product(LEGACY_OWNER, original.id()).stock()).isEqualTo(2);
+    }
+
+    @Test
+    @WithUserDetails("admin")
     void validatesRequestsAndRejectsDuplicateReferences() throws Exception {
         String sku = sku();
         String body = productJson(sku, "Tasse");
@@ -152,15 +193,15 @@ class InventoryIntegrationTest {
     }
 
     @Test
-    @WithMockUser
+    @WithUserDetails("admin")
     void handlesLiteralSearchPaginationAndStockStatus() throws Exception {
         String key = sku();
-        Product low = inventory.create(new ProductInput(sku(), key + "% A", "Maison", 2));
-        Product out = inventory.create(new ProductInput(sku(), key + "% B", "Maison", 2));
-        inventory.create(new ProductInput(sku(), key + " C", "Maison", 2));
-        inventory.move(low.id(), new MovementInput(Direction.IN, 2, null));
-        inventory.edit(low.id(), new ProductInput(low.sku(), low.name(), "Cuisine", 2));
-        assertThat(inventory.product(low.id()).stock()).isEqualTo(2);
+        Product low = inventory.create(LEGACY_OWNER, new ProductInput(sku(), key + "% A", "Maison", 2));
+        Product out = inventory.create(LEGACY_OWNER, new ProductInput(sku(), key + "% B", "Maison", 2));
+        inventory.create(LEGACY_OWNER, new ProductInput(sku(), key + " C", "Maison", 2));
+        inventory.move(LEGACY_OWNER, low.id(), new MovementInput(Direction.IN, 2, null));
+        inventory.edit(LEGACY_OWNER, low.id(), new ProductInput(low.sku(), low.name(), "Cuisine", 2));
+        assertThat(inventory.product(LEGACY_OWNER, low.id()).stock()).isEqualTo(2);
 
         mvc.perform(get("/api/products").param("q", key + "%").param("size", "1"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.hasNext").value(true))
@@ -174,7 +215,7 @@ class InventoryIntegrationTest {
     }
 
     private Product createProduct() {
-        return inventory.create(new ProductInput(sku(), "Tasse", "Maison", 2));
+        return inventory.create(LEGACY_OWNER, new ProductInput(sku(), "Tasse", "Maison", 2));
     }
 
     private String sku() {

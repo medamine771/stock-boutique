@@ -30,7 +30,10 @@
                 <h1 id="page-title">Inventaire</h1>
                 <p id="page-description">Consultez les quantités et repérez les produits à réapprovisionner.</p>
             </div>
-            <button type="button" class="primary" id="new-product"><span aria-hidden="true">+</span> Nouveau produit</button>
+            <div class="top-actions">
+                <a class="secondary" href="/api/products/export" id="export-stock">Exporter le CSV</a>
+                <button type="button" class="primary" id="new-product"><span aria-hidden="true">+</span> Nouveau produit</button>
+            </div>
         </header>
         <section class="metrics" aria-label="Résumé du stock">
             <div class="metric"><span class="metric-icon mint" aria-hidden="true">▤</span><span>Références</span><strong id="metric-products">—</strong></div>

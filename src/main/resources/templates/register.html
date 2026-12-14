@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr" xmlns:th="https://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#182735">
+    <title>Créer un compte · Stock Boutique</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="login-screen">
+<main class="login-layout">
+    <div class="login-art">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">◇</span> Stock Boutique</div>
+        <div class="login-pattern" aria-hidden="true"></div>
+        <p class="login-art-caption">Gestion<br>de stock</p>
+    </div>
+    <section class="login-panel" aria-labelledby="register-title">
+        <form class="login-form" th:action="@{/register}" method="post">
+            <div class="login-heading">
+                <h1 id="register-title">Créer un compte</h1>
+                <p>Créez votre propre espace de gestion de stock.</p>
+            </div>
+            <p th:if="${error}" th:text="${error}" class="notice error" role="alert"></p>
+            <label for="username">Identifiant</label>
+            <input id="username" name="username" type="text" maxlength="64" autocomplete="username"
+                   autocapitalize="none" spellcheck="false" th:value="${username}" required autofocus>
+            <label for="password">Mot de passe</label>
+            <input id="password" name="password" type="password" minlength="12" maxlength="72"
+                   autocomplete="new-password" aria-describedby="password-hint" required>
+            <p id="password-hint" class="auth-hint">12 caractères minimum.</p>
+            <label for="confirmation">Confirmer le mot de passe</label>
+            <input id="confirmation" name="confirmation" type="password" minlength="12" maxlength="72"
+                   autocomplete="new-password" required>
+            <button type="submit" class="primary">Créer mon compte <span aria-hidden="true">→</span></button>
+            <p class="auth-switch">Déjà inscrit ? <a href="/login">Se connecter</a></p>
+        </form>
+    </section>
+</main>
+</body>
+</html>
